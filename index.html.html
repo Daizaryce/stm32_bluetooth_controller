@@ -1,0 +1,485 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<title>雷达蓝牙控制</title>
+<style>
+  :root{
+    --bg:#0f1115; --card:#191d24; --line:#2a303a;
+    --txt:#e7ecf3; --sub:#8b95a5; --acc:#3b82f6; --ok:#22c55e; --warn:#f59e0b; --danger:#ef4444;
+  }
+  *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+  body{
+    margin:0;padding:14px;background:var(--bg);color:var(--txt);
+    font:15px/1.5 -apple-system,"PingFang SC","Microsoft YaHei",sans-serif;
+    padding-bottom:32px;
+  }
+  h1{font-size:17px;margin:0 0 10px;font-weight:600}
+  .card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:12px;margin-bottom:12px}
+  .row{display:flex;gap:8px;align-items:center}
+  .row + .row{margin-top:8px}
+  button{
+    flex:1;padding:13px 10px;border-radius:11px;border:1px solid var(--line);
+    background:#232a34;color:var(--txt);font-size:15px;font-weight:600;
+    transition:.15s;user-select:none;
+  }
+  button:active{transform:scale(.97);background:#2d3541}
+  button.primary{background:var(--acc);border-color:var(--acc);color:#fff}
+  button.ok{background:var(--ok);border-color:var(--ok);color:#04150a}
+  button:disabled{opacity:.4}
+  input{
+    flex:1;min-width:0;padding:11px 12px;border-radius:11px;border:1px solid var(--line);
+    background:#11151b;color:var(--txt);font-size:15px;
+  }
+  .status{display:flex;align-items:center;gap:8px;font-size:13px;color:var(--sub)}
+  .dot{width:9px;height:9px;border-radius:50%;background:#555}
+  .dot.on{background:var(--ok);box-shadow:0 0 8px var(--ok)}
+  .keys{display:grid;grid-template-columns:repeat(4,1fr);gap:8px}
+  .keys button{padding:22px 6px;font-size:24px;font-weight:700;letter-spacing:1px}
+  .hint{font-size:12px;color:var(--sub);margin-top:10px;line-height:1.7}
+  .lbl{font-size:12px;color:var(--sub);margin:0 0 6px}
+
+  /* 雷达预览 */
+  #radar{width:100%;height:190px;display:block}
+  .readout{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:4px}
+  .kpi{background:#11151b;border:1px solid var(--line);border-radius:11px;padding:10px 12px}
+  .kpi .k{font-size:11.5px;color:var(--sub);letter-spacing:.5px}
+  .kpi .v{font-size:26px;font-weight:700;line-height:1.2}
+  .kpi .u{font-size:12px;color:var(--sub);font-weight:400;margin-left:2px}
+
+  /* 目标列表 */
+  .tlist{display:flex;flex-direction:column;gap:7px}
+  .trow{
+    display:grid;grid-template-columns:26px 62px 1fr 54px;gap:8px;align-items:center;
+    background:#11151b;border:1px solid var(--line);border-radius:10px;padding:9px 10px;
+    font-variant-numeric:tabular-nums;
+  }
+  .trow .idx{color:var(--sub);font-size:12px}
+  .trow .ang{font-weight:700;font-size:15px;color:#93c5fd}
+  .trow .dist{font-weight:700;font-size:15px;color:#86efac;text-align:right}
+  .bar{height:8px;background:#1f2630;border-radius:5px;overflow:hidden}
+  .bar > i{display:block;height:100%;background:linear-gradient(90deg,#3b82f6,#22c55e);border-radius:5px}
+  .empty{color:var(--sub);font-size:13px;text-align:center;padding:14px 0}
+
+  #log{
+    height:150px;overflow:auto;background:#0b0e12;border:1px solid var(--line);
+    border-radius:11px;padding:10px;font:12px/1.55 ui-monospace,Consolas,monospace;
+    white-space:pre-wrap;word-break:break-all;color:#9fb3c8;
+  }
+  #log .tx{color:#7dd3fc}
+  #log .rx{color:#86efac}
+  #log .sys{color:#94a3b8}
+  #log .err{color:#fca5a5}
+  details{font-size:13px;color:var(--sub)}
+  summary{cursor:pointer;padding:4px 0}
+  code{background:#0b0e12;padding:1px 5px;border-radius:5px;color:#cbd5e1}
+</style>
+</head>
+<body>
+
+<h1>雷达蓝牙控制台</h1>
+
+<div class="card">
+  <div class="status"><span id="dot" class="dot"></span><span id="state">未连接</span></div>
+  <div class="row" style="margin-top:10px">
+    <button id="btnConn" class="primary">连接蓝牙</button>
+    <button id="btnDisc" disabled>断开</button>
+  </div>
+</div>
+
+<div class="card">
+  <p class="lbl">按键</p>
+  <div class="keys">
+    <button data-cmd="1">1</button>
+    <button data-cmd="2">2</button>
+    <button data-cmd="3">3</button>
+    <button data-cmd="4">4</button>
+  </div>
+  <p class="hint">
+    1 自动模式　2 半自动 / 设置里 +1<br>
+    3 设置界面 / 设置里 −1　4 确认保存 / 暂停
+  </p>
+</div>
+
+<div class="card">
+  <p class="lbl">雷达预览</p>
+  <canvas id="radar"></canvas>
+  <div class="readout">
+    <div class="kpi"><div class="k">最近角度</div><div class="v"><span id="curAng">--</span><span class="u">°</span></div></div>
+    <div class="kpi"><div class="k">最近距离</div><div class="v"><span id="curDist">--</span><span class="u">cm</span></div></div>
+  </div>
+</div>
+
+<div class="card">
+  <div class="row" style="margin-bottom:8px">
+    <p class="lbl" style="margin:0">目标列表</p>
+    <button id="btnClearList" style="flex:0 0 auto;padding:6px 12px;font-size:12px">清空</button>
+    <span id="cnt" class="lbl" style="margin:0;text-align:right">0 个</span>
+  </div>
+  <div id="tlist" class="tlist"><div class="empty">等待设备返回角度与距离…</div></div>
+</div>
+
+<div class="card">
+  <p class="lbl">参数</p>
+  <div class="row">
+    <input id="dist" type="number" inputmode="numeric" placeholder="报警距离 2~100" value="15">
+    <button id="btnDist">DIST=</button>
+  </div>
+  <div class="row">
+    <input id="rang" type="number" inputmode="numeric" placeholder="扫描跨度 60~150" value="150" step="10">
+    <button id="btnRang">Rang=</button>
+  </div>
+</div>
+
+<div class="card">
+  <p class="lbl">自定义命令</p>
+  <div class="row">
+    <input id="custom" placeholder="例如 1 / DIST=25 / Rang=120">
+    <button id="btnSend" class="ok">发送</button>
+  </div>
+</div>
+
+<div class="card">
+  <details open>
+    <summary>原始日志</summary>
+    <div id="log" style="margin-top:8px"></div>
+    <div class="row" style="margin-top:8px">
+      <button id="btnClear">清空日志</button>
+    </div>
+  </details>
+</div>
+
+<div class="card">
+  <details>
+    <summary>命令说明</summary>
+    <p>
+      <code>1</code> 自动模式　<code>2</code> 半自动 / 设置里 +1<br>
+      <code>3</code> 设置界面 / 设置里 −1　<code>4</code> 确认保存 / 暂停<br>
+      <code>DIST=30</code> 报警距离，2~100<br>
+      <code>Rang=150</code> 扫描跨度，60~150，10 的倍数
+    </p>
+    <p>设备返回格式：<code>3.distance=45</code>、<code>3.angle=70</code>，会自动整理成上方列表。</p>
+  </details>
+</div>
+
+<script>
+const SERVICE_UUID = '0000ffe0-0000-1000-8000-00805f9b34fb';
+const CHAR_UUID    = '0000ffe1-0000-1000-8000-00805f9b34fb';
+
+const DIST_MIN = 2,  DIST_MAX = 100;
+const RANG_MIN = 60, RANG_MAX = 150, RANG_STEP = 10;
+
+let device = null;
+let characteristic = null;
+const enc = new TextEncoder();
+const dec = new TextDecoder();
+
+const targets = new Map();      /* index -> {angle, dist} */
+let curAngle = null, curDist = null;
+let rxBuffer = '';
+
+const $ = id => document.getElementById(id);
+
+function log(msg, cls) {
+  const el = document.createElement('div');
+  el.className = cls || 'sys';
+  const t = new Date().toLocaleTimeString('zh-CN', {hour12:false});
+  el.textContent = `[${t}] ${msg}`;
+  $('log').appendChild(el);
+  $('log').scrollTop = $('log').scrollHeight;
+}
+
+function setState(text, connected) {
+  $('state').textContent = text;
+  $('dot').className = 'dot' + (connected ? ' on' : '');
+  $('btnConn').disabled = connected;
+  $('btnDisc').disabled = !connected;
+}
+
+if (!navigator.bluetooth) {
+  setState('当前浏览器不支持 Web Bluetooth', false);
+  log('此浏览器不支持 Web Bluetooth，请用 Android 版 Chrome 或 Edge。', 'err');
+}
+
+/* ---------------- 数据解析 ---------------- */
+
+function handleLine(raw) {
+  const line = raw.trim();
+  if (!line) return;
+
+  /* 3.distance=45 / 3.angle=70 */
+  let m = line.match(/^(\d+)\.(distance|angle)=(-?\d+)$/);
+  if (m) {
+    const idx = +m[1];
+    const t = targets.get(idx) || {};
+    t[m[2]] = +m[3];
+    targets.set(idx, t);
+    renderTargets();
+    return;
+  }
+
+  /* distance=45 / angle=70 */
+  m = line.match(/^(distance|angle)=(-?\d+)$/);
+  if (m) {
+    if (m[1] === 'distance') curDist = +m[2]; else curAngle = +m[2];
+    renderReadout();
+    return;
+  }
+
+  if (/^OK/i.test(line)) { log('← ' + line, 'rx'); return; }
+  if (/^ERR/i.test(line)) { log('← ' + line, 'err'); return; }
+
+  log('← ' + line, 'rx');
+}
+
+function onNotify(e) {
+  rxBuffer += dec.decode(e.target.value, {stream: true});
+  const parts = rxBuffer.split(/[\r\n]+/);
+  rxBuffer = parts.pop();
+  parts.forEach(handleLine);
+  if (rxBuffer.length > 256) rxBuffer = '';
+}
+
+/* ---------------- 渲染 ---------------- */
+
+function renderReadout() {
+  $('curAng').textContent  = curAngle === null ? '--' : curAngle;
+  $('curDist').textContent = curDist  === null ? '--' : curDist;
+  drawRadar();
+}
+
+function renderTargets() {
+  const rows = [...targets.entries()]
+    .filter(([, t]) => typeof t.angle === 'number' && typeof t.dist === 'number')
+    .sort((a, b) => a[1].angle - b[1].angle);
+
+  $('cnt').textContent = rows.length + ' 个';
+  const box = $('tlist');
+
+  if (!rows.length) {
+    box.innerHTML = '<div class="empty">等待设备返回角度与距离…</div>';
+    drawRadar();
+    return;
+  }
+
+  box.innerHTML = rows.map(([idx, t]) => {
+    const pct = Math.max(2, Math.min(100, t.dist));
+    return `<div class="trow">
+      <span class="idx">#${idx}</span>
+      <span class="ang">${t.angle}°</span>
+      <span class="bar"><i style="width:${pct}%"></i></span>
+      <span class="dist">${t.dist}<span style="font-size:11px;color:#8b95a5">cm</span></span>
+    </div>`;
+  }).join('');
+
+  drawRadar();
+}
+
+/* ---------------- 雷达图 ---------------- */
+
+const cv = $('radar');
+const ctx = cv.getContext('2d');
+
+function fitCanvas() {
+  const dpr = window.devicePixelRatio || 1;
+  const w = cv.clientWidth, h = cv.clientHeight;
+  cv.width  = Math.round(w * dpr);
+  cv.height = Math.round(h * dpr);
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  return {w, h};
+}
+
+function drawRadar() {
+  const {w, h} = fitCanvas();
+  ctx.clearRect(0, 0, w, h);
+
+  const cx = w / 2;
+  const cy = h - 12;
+  const R  = Math.min(w * 0.46, h - 26);
+
+  ctx.lineWidth = 1;
+
+  /* 三条刻度弧：30 / 60 / 100 cm */
+  [0.3, 0.6, 1].forEach((k, i) => {
+    ctx.beginPath();
+    ctx.strokeStyle = i === 2 ? '#3b4a5e' : '#252d38';
+    ctx.arc(cx, cy, R * k, Math.PI, Math.PI * 2);
+    ctx.stroke();
+  });
+
+  /* 两条边线 + 中心竖线 */
+  ctx.strokeStyle = '#252d38';
+  ctx.beginPath();
+  ctx.moveTo(cx - R, cy); ctx.lineTo(cx + R, cy);
+  ctx.moveTo(cx, cy);     ctx.lineTo(cx, cy - R);
+  ctx.stroke();
+
+  /* 角度刻度 0 / 90 / 180 */
+  ctx.fillStyle = '#5b6674';
+  ctx.font = '11px -apple-system,sans-serif';
+  ctx.textAlign = 'right'; ctx.fillText('180°', cx - R - 2, cy + 4);
+  ctx.textAlign = 'left';  ctx.fillText('0°',   cx + R + 2, cy + 4);
+  ctx.textAlign = 'center'; ctx.fillText('90°', cx, cy - R - 6);
+
+  /* 距离刻度 */
+  ctx.fillStyle = '#41505f';
+  ctx.textAlign = 'left';
+  ctx.fillText('100cm', cx + 4, cy - R + 12);
+  ctx.fillText('60cm',  cx + 4, cy - R * 0.6 + 12);
+  ctx.fillText('30cm',  cx + 4, cy - R * 0.3 + 12);
+
+  /* 目标点 */
+  const rows = [...targets.values()]
+    .filter(t => typeof t.angle === 'number' && typeof t.dist === 'number' && t.dist > 0);
+
+  rows.forEach(t => {
+    const a  = t.angle * Math.PI / 180;
+    const rr = Math.min(t.dist, 100) / 100 * R;
+    const x  = cx + rr * Math.cos(a);
+    const y  = cy - rr * Math.sin(a);
+
+    ctx.beginPath();
+    ctx.fillStyle = 'rgba(34,197,94,.18)';
+    ctx.arc(x, y, 9, 0, Math.PI * 2);
+    ctx.fill();
+
+    ctx.beginPath();
+    ctx.fillStyle = '#22c55e';
+    ctx.arc(x, y, 4, 0, Math.PI * 2);
+    ctx.fill();
+  });
+
+  if (!rows.length) {
+    ctx.fillStyle = '#3f4a57';
+    ctx.textAlign = 'center';
+    ctx.font = '12px -apple-system,sans-serif';
+    ctx.fillText('等待扫描数据…', cx, cy - R * 0.55);
+  }
+}
+
+/* ---------------- 蓝牙连接 ---------------- */
+
+async function connect() {
+  try {
+    log('正在搜索设备…');
+    device = await navigator.bluetooth.requestDevice({
+      filters: [{ services: [SERVICE_UUID] }],
+      optionalServices: [SERVICE_UUID]
+    }).catch(async () => {
+      return navigator.bluetooth.requestDevice({
+        acceptAllDevices: true,
+        optionalServices: [SERVICE_UUID]
+      });
+    });
+
+    log('已选择：' + (device.name || device.id));
+    device.addEventListener('gattserverdisconnected', onDisconnected);
+
+    const server = await device.gatt.connect();
+    log('GATT 已连接，查找服务…');
+
+    const service = await server.getPrimaryService(SERVICE_UUID);
+    log('服务 FFE0 就绪，查找特征…');
+
+    let chars = [];
+    try { chars = await service.getCharacteristics(); } catch (e) {}
+
+    characteristic = chars.find(c => c.uuid === CHAR_UUID && c.properties.write)
+                  || chars.find(c => c.properties.write)
+                  || chars.find(c => c.properties.writeWithoutResponse)
+                  || await service.getCharacteristic(CHAR_UUID);
+
+    if (!characteristic) throw new Error('没有可写特征值');
+    log('写入特征：' + characteristic.uuid);
+
+    if (characteristic.properties.notify || characteristic.properties.indicate) {
+      await characteristic.startNotifications();
+      characteristic.addEventListener('characteristicvaluechanged', onNotify);
+      log('已开启通知，可接收设备返回', 'rx');
+    }
+
+    setState('已连接：' + (device.name || 'BT05'), true);
+  } catch (err) {
+    log('连接失败：' + err.message, 'err');
+    setState('连接失败', false);
+  }
+}
+
+function onDisconnected() {
+  characteristic = null;
+  setState('已断开', false);
+  log('设备已断开', 'err');
+}
+
+async function disconnect() {
+  if (device && device.gatt.connected) device.gatt.disconnect();
+  characteristic = null;
+  setState('未连接', false);
+}
+
+async function send(text) {
+  if (!characteristic) { log('未连接，无法发送', 'err'); return; }
+  const data = enc.encode(text + '\r\n');
+  try {
+    for (let i = 0; i < data.length; i += 20) {
+      const chunk = data.slice(i, i + 20);
+      if (characteristic.properties.writeWithoutResponse) {
+        await characteristic.writeValueWithoutResponse(chunk);
+      } else {
+        await characteristic.writeValue(chunk);
+      }
+    }
+    log('→ ' + text, 'tx');
+  } catch (err) {
+    log('发送失败：' + err.message, 'err');
+  }
+}
+
+/* ---------------- 交互绑定 ---------------- */
+
+$('btnConn').onclick = connect;
+$('btnDisc').onclick = disconnect;
+$('btnClear').onclick = () => { $('log').innerHTML = ''; };
+$('btnClearList').onclick = () => {
+  targets.clear();
+  renderTargets();
+};
+
+document.querySelectorAll('[data-cmd]').forEach(btn => {
+  btn.onclick = () => send(btn.dataset.cmd);
+});
+
+$('btnDist').onclick = () => {
+  const v = parseInt($('dist').value, 10);
+  if (!(v >= DIST_MIN && v <= DIST_MAX)) {
+    log(`报警距离需在 ${DIST_MIN}~${DIST_MAX} 之间`, 'err');
+    return;
+  }
+  send('DIST=' + v);
+};
+
+$('btnRang').onclick = () => {
+  const v = parseInt($('rang').value, 10);
+  if (!(v >= RANG_MIN && v <= RANG_MAX) || v % RANG_STEP !== 0) {
+    log(`扫描跨度需在 ${RANG_MIN}~${RANG_MAX} 之间，且是 ${RANG_STEP} 的倍数`, 'err');
+    return;
+  }
+  send('Rang=' + v);
+};
+
+$('btnSend').onclick = () => {
+  const t = $('custom').value.trim();
+  if (t) send(t);
+};
+$('custom').addEventListener('keydown', e => {
+  if (e.key === 'Enter') $('btnSend').click();
+});
+
+window.addEventListener('resize', () => drawRadar());
+window.addEventListener('load', () => { drawRadar(); });
+
+log('就绪。点击“连接蓝牙”选择 BT05。');
+</script>
+</body>
+</html>
