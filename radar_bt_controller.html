@@ -1,0 +1,286 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<title>雷达蓝牙控制</title>
+<style>
+  :root{
+    --bg:#0f1115; --card:#191d24; --line:#2a303a;
+    --txt:#e7ecf3; --sub:#8b95a5; --acc:#3b82f6; --ok:#22c55e; --warn:#f59e0b;
+  }
+  *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+  body{
+    margin:0;padding:14px;background:var(--bg);color:var(--txt);
+    font:15px/1.5 -apple-system,"PingFang SC","Microsoft YaHei",sans-serif;
+    padding-bottom:32px;
+  }
+  h1{font-size:17px;margin:0 0 10px;font-weight:600}
+  .card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:12px;margin-bottom:12px}
+  .row{display:flex;gap:8px;align-items:center}
+  .row + .row{margin-top:8px}
+  button{
+    flex:1;padding:13px 10px;border-radius:11px;border:1px solid var(--line);
+    background:#232a34;color:var(--txt);font-size:15px;font-weight:600;
+    transition:.15s;user-select:none;
+  }
+  button:active{transform:scale(.97);background:#2d3541}
+  button.primary{background:var(--acc);border-color:var(--acc);color:#fff}
+  button.ok{background:var(--ok);border-color:var(--ok);color:#04150a}
+  button.warn{background:var(--warn);border-color:var(--warn);color:#1a1000}
+  button:disabled{opacity:.4}
+  input{
+    flex:1;min-width:0;padding:11px 12px;border-radius:11px;border:1px solid var(--line);
+    background:#11151b;color:var(--txt);font-size:15px;
+  }
+  .status{display:flex;align-items:center;gap:8px;font-size:13px;color:var(--sub)}
+  .dot{width:9px;height:9px;border-radius:50%;background:#555}
+  .dot.on{background:var(--ok);box-shadow:0 0 8px var(--ok)}
+  .grid3{display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px}
+  .grid2{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+  .grid3 button,.grid2 button{padding:15px 6px;font-size:16px}
+  .lbl{font-size:12px;color:var(--sub);margin:0 0 6px}
+  #log{
+    height:170px;overflow:auto;background:#0b0e12;border:1px solid var(--line);
+    border-radius:11px;padding:10px;font:12.5px/1.55 ui-monospace,Consolas,monospace;
+    white-space:pre-wrap;word-break:break-all;color:#9fb3c8;
+  }
+  #log .tx{color:#7dd3fc}
+  #log .rx{color:#86efac}
+  #log .sys{color:#94a3b8}
+  #log .err{color:#fca5a5}
+  details{font-size:13px;color:var(--sub)}
+  summary{cursor:pointer;padding:4px 0}
+  code{background:#0b0e12;padding:1px 5px;border-radius:5px;color:#cbd5e1}
+  .hint{font-size:12px;color:var(--sub);margin-top:8px}
+</style>
+</head>
+<body>
+
+<h1>雷达蓝牙控制台</h1>
+
+<div class="card">
+  <div class="status"><span id="dot" class="dot"></span><span id="state">未连接</span></div>
+  <div class="row" style="margin-top:10px">
+    <button id="btnConn" class="primary">连接蓝牙</button>
+    <button id="btnDisc" disabled>断开</button>
+  </div>
+  <div class="hint">BT05 / HM-10 类 BLE 模块，服务 FFE0，特征 FFE1</div>
+</div>
+
+<div class="card">
+  <p class="lbl">模式（对应主菜单）</p>
+  <div class="grid2">
+    <button data-cmd="1">自动模式</button>
+    <button data-cmd="2">半自动模式</button>
+  </div>
+  <div class="grid2" style="margin-top:8px">
+    <button data-cmd="3">设置界面</button>
+    <button data-cmd="4">确认 / 暂停</button>
+  </div>
+</div>
+
+<div class="card">
+  <p class="lbl">设置界面内（先发 3 进入设置）</p>
+  <div class="grid3">
+    <button data-cmd="2">距离 +1</button>
+    <button data-cmd="3">距离 −1</button>
+    <button data-cmd="4">保存</button>
+  </div>
+</div>
+
+<div class="card">
+  <p class="lbl">参数</p>
+  <div class="row">
+    <input id="dist" type="number" inputmode="numeric" placeholder="报警距离 2~100" value="15">
+    <button id="btnDist">DIST=</button>
+  </div>
+  <div class="row">
+    <input id="rang" type="number" inputmode="numeric" placeholder="扫描跨度 90~150" value="150" step="10">
+    <button id="btnRang">Rang=</button>
+  </div>
+</div>
+
+<div class="card">
+  <p class="lbl">自定义命令</p>
+  <div class="row">
+    <input id="custom" placeholder="例如 1 / DIST=25 / Rang=120">
+    <button id="btnSend" class="ok">发送</button>
+  </div>
+</div>
+
+<div class="card">
+  <p class="lbl">设备返回</p>
+  <div id="log"></div>
+  <div class="row" style="margin-top:8px">
+    <button id="btnClear">清空日志</button>
+  </div>
+</div>
+
+<div class="card">
+  <details>
+    <summary>命令说明</summary>
+    <p>
+      <code>1</code> 自动模式 &nbsp;
+      <code>2</code> 半自动 / 设置里 +1<br>
+      <code>3</code> 设置 / 设置里 −1 &nbsp;
+      <code>4</code> 确认保存 / 暂停<br>
+      <code>DIST=30</code> 报警距离 30cm<br>
+      <code>Rang=150</code> 扫描跨度 150°（90~150，10 的倍数）
+    </p>
+    <p>所有命令自动追加 <code>\r\n</code>，与固件的 <code>BT_Process()</code> 对应。</p>
+  </details>
+</div>
+
+<script>
+const SERVICE_UUID = '0000ffe0-0000-1000-8000-00805f9b34fb';
+const CHAR_UUID    = '0000ffe1-0000-1000-8000-00805f9b34fb';
+
+let device = null;
+let characteristic = null;
+const enc = new TextEncoder();
+const dec = new TextDecoder();
+
+const $ = id => document.getElementById(id);
+
+function log(msg, cls) {
+  const el = document.createElement('div');
+  el.className = cls || 'sys';
+  const t = new Date().toLocaleTimeString('zh-CN', {hour12:false});
+  el.textContent = `[${t}] ${msg}`;
+  $('log').appendChild(el);
+  $('log').scrollTop = $('log').scrollHeight;
+}
+
+function setState(text, connected) {
+  $('state').textContent = text;
+  $('dot').className = 'dot' + (connected ? ' on' : '');
+  $('btnConn').disabled = connected;
+  $('btnDisc').disabled = !connected;
+}
+
+if (!navigator.bluetooth) {
+  setState('当前浏览器不支持 Web Bluetooth', false);
+  log('此浏览器不支持 Web Bluetooth，请用 Android 版 Chrome，或改用蓝牙串口 App。', 'err');
+}
+
+async function connect() {
+  try {
+    log('正在搜索设备…');
+    device = await navigator.bluetooth.requestDevice({
+      filters: [{ services: [SERVICE_UUID] }],
+      optionalServices: [SERVICE_UUID]
+    }).catch(async () => {
+      // 有些模块不广播 FFE0，退化为全部设备
+      return navigator.bluetooth.requestDevice({
+        acceptAllDevices: true,
+        optionalServices: [SERVICE_UUID]
+      });
+    });
+
+    log('已选择：' + (device.name || device.id));
+    device.addEventListener('gattserverdisconnected', onDisconnected);
+
+    const server = await device.gatt.connect();
+    log('GATT 已连接，查找服务…');
+
+    const service = await server.getPrimaryService(SERVICE_UUID);
+    log('服务 FFE0 就绪，查找特征…');
+
+    let chars = [];
+    try { chars = await service.getCharacteristics(); } catch (e) {}
+
+    characteristic = chars.find(c => c.uuid === CHAR_UUID && c.properties.write)
+                  || chars.find(c => c.properties.write)
+                  || chars.find(c => c.properties.writeWithoutResponse)
+                  || await service.getCharacteristic(CHAR_UUID);
+
+    if (!characteristic) throw new Error('没有可写特征值');
+
+    log('写入特征：' + characteristic.uuid);
+
+    if (characteristic.properties.notify || characteristic.properties.indicate) {
+      await characteristic.startNotifications();
+      characteristic.addEventListener('characteristicvaluechanged', onNotify);
+      log('已开启通知，可接收设备返回', 'rx');
+    }
+
+    setState('已连接：' + (device.name || 'BT05'), true);
+  } catch (err) {
+    log('连接失败：' + err.message, 'err');
+    setState('连接失败', false);
+  }
+}
+
+function onDisconnected() {
+  characteristic = null;
+  setState('已断开', false);
+  log('设备已断开', 'err');
+}
+
+async function disconnect() {
+  if (device && device.gatt.connected) device.gatt.disconnect();
+  characteristic = null;
+  setState('未连接', false);
+}
+
+function onNotify(e) {
+  const v = e.target.value;
+  const text = dec.decode(v);
+  log('← ' + text.replace(/\r?\n/g, '⏎'), 'rx');
+}
+
+/* BLE 单包默认 20 字节，长的拆开发 */
+async function send(text) {
+  if (!characteristic) { log('未连接，无法发送', 'err'); return; }
+  const data = enc.encode(text + '\r\n');
+  try {
+    for (let i = 0; i < data.length; i += 20) {
+      const chunk = data.slice(i, i + 20);
+      if (characteristic.properties.writeWithoutResponse) {
+        await characteristic.writeValueWithoutResponse(chunk);
+      } else {
+        await characteristic.writeValue(chunk);
+      }
+    }
+    log('→ ' + text, 'tx');
+  } catch (err) {
+    log('发送失败：' + err.message, 'err');
+  }
+}
+
+$('btnConn').onclick = connect;
+$('btnDisc').onclick = disconnect;
+$('btnClear').onclick = () => { $('log').innerHTML = ''; };
+
+document.querySelectorAll('[data-cmd]').forEach(btn => {
+  btn.onclick = () => send(btn.dataset.cmd);
+});
+
+$('btnDist').onclick = () => {
+  const v = parseInt($('dist').value, 10);
+  if (!(v >= 2 && v <= 100)) { log('报警距离需在 2~100 之间', 'err'); return; }
+  send('DIST=' + v);
+};
+
+$('btnRang').onclick = () => {
+  const v = parseInt($('rang').value, 10);
+  if (!(v >= 90 && v <= 150 && v % 10 === 0)) {
+    log('扫描跨度需为 90~150 且是 10 的倍数', 'err');
+    return;
+  }
+  send('Rang=' + v);
+};
+
+$('btnSend').onclick = () => {
+  const t = $('custom').value.trim();
+  if (t) send(t);
+};
+$('custom').addEventListener('keydown', e => {
+  if (e.key === 'Enter') $('btnSend').click();
+});
+
+log('就绪。点击“连接蓝牙”选择 BT05。');
+</script>
+</body>
+</html>
