@@ -178,6 +178,7 @@ const dec = new TextDecoder();
 const targets = new Map();      /* index -> {angle, dist} */
 let curAngle = null, curDist = null;
 let rxBuffer = '';
+let flushTimer = null;
 
 const $ = id => document.getElementById(id);
 
@@ -234,10 +235,23 @@ function handleLine(raw) {
 }
 
 function onNotify(e) {
-  rxBuffer += dec.decode(e.target.value, {stream: true});
+  const text = dec.decode(e.target.value, {stream: true});
+
+  /* 原始数据先原样打印，保证“收到什么”一定看得见 */
+  if (text) log('← ' + text.replace(/[\r\n]+/g, '⏎'), 'rx');
+
+  rxBuffer += text;
+
   const parts = rxBuffer.split(/[\r\n]+/);
   rxBuffer = parts.pop();
   parts.forEach(handleLine);
+
+  /* 没有换行也能断句：300ms 无新数据就把缓冲当成一行 */
+  clearTimeout(flushTimer);
+  flushTimer = setTimeout(() => {
+    if (rxBuffer) { const t = rxBuffer; rxBuffer = ''; handleLine(t); }
+  }, 300);
+
   if (rxBuffer.length > 256) rxBuffer = '';
 }
 
