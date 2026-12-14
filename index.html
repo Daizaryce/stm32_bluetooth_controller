@@ -177,6 +177,8 @@ const enc = new TextEncoder();
 const dec = new TextDecoder();
 
 const targets = new Map();      /* index -> {angle, dist} */
+let lastRxTime = 0;             /* 上一帧数据到达时间，用来判断“新一轮扫描” */
+const SWEEP_GAP = 500;          /* 超过 500ms 没数据，就认为上一轮结束 */
 let curAngle = null, curDist = null;
 let rxBuffer = '';
 let flushTimer = null;
@@ -207,6 +209,15 @@ if (!navigator.bluetooth) {
 /* ---------------- 数据解析 ---------------- */
 
 function handleLine(raw) {
+  /* 新一轮扫描：距上次数据超过 500ms，先把上一轮目标清空 */
+  const now = Date.now();
+  let cleared = false;
+  if (targets.size && now - lastRxTime > SWEEP_GAP) {
+    targets.clear();
+    cleared = true;
+  }
+  lastRxTime = now;
+
   /* 只保留可打印 ASCII，丢掉乱码、控制字符 */
   const s = raw.replace(/[^\x20-\x7E]/g, ' ');
   let found = false;
@@ -236,7 +247,7 @@ function handleLine(raw) {
     renderReadout();
   }
 
-  if (found) renderTargets();
+  if (found || cleared) renderTargets();
 }
 
 function onNotify(e) {
