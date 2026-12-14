@@ -206,32 +206,41 @@ if (!navigator.bluetooth) {
 /* ---------------- 数据解析 ---------------- */
 
 function handleLine(raw) {
-  const line = raw.trim();
+  /* 去掉空格、制表符、回车，兼容 "1.distance = 59" 这种写法 */
+  const line = raw.replace(/\s+/g, '');
   if (!line) return;
 
-  /* 3.distance=45 / 3.angle=70 */
-  let m = line.match(/^(\d+)\.(distance|angle)=(-?\d+)$/);
+  /* 新格式（推荐）：1:90,59   → 编号:角度,距离 */
+  let m = line.match(/^(\d+):(\d+),(\d+)$/);
+  if (m) {
+    targets.set(+m[1], { angle: +m[2], dist: +m[3] });
+    renderTargets();
+    return;
+  }
+
+  /* 旧格式：3.distance=45 / 3.angle=70（允许带空格） */
+  m = line.match(/^(\d+)\.(distance|angle)=(-?\d+)$/i);
   if (m) {
     const idx = +m[1];
     const t = targets.get(idx) || {};
-    t[m[2]] = +m[3];
+    t[m[2].toLowerCase()] = +m[3];
     targets.set(idx, t);
     renderTargets();
     return;
   }
 
-  /* distance=45 / angle=70 */
-  m = line.match(/^(distance|angle)=(-?\d+)$/);
+  /* 只有数值：distance=45 / angle=70 */
+  m = line.match(/^(distance|angle)=(-?\d+)$/i);
   if (m) {
-    if (m[1] === 'distance') curDist = +m[2]; else curAngle = +m[2];
+    if (m[1].toLowerCase() === 'distance') curDist = +m[2]; else curAngle = +m[2];
     renderReadout();
     return;
   }
 
-  if (/^OK/i.test(line)) { log('← ' + line, 'rx'); return; }
-  if (/^ERR/i.test(line)) { log('← ' + line, 'err'); return; }
+  if (/^OK/i.test(line)) { log('\u2190 ' + line, 'rx'); return; }
+  if (/^ERR/i.test(line)) { log('\u2190 ' + line, 'err'); return; }
 
-  log('← ' + line, 'rx');
+  log('\u2190 ' + raw.trim(), 'rx');
 }
 
 function onNotify(e) {
