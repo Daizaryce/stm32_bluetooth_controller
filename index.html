@@ -105,10 +105,6 @@
 <div class="card">
   <p class="lbl">雷达预览</p>
   <canvas id="radar"></canvas>
-  <div class="readout">
-    <div class="kpi"><div class="k">最近角度</div><div class="v"><span id="curAng">--</span><span class="u">°</span></div></div>
-    <div class="kpi"><div class="k">最近距离</div><div class="v"><span id="curDist">--</span><span class="u">cm</span></div></div>
-  </div>
 </div>
 
 <div class="card">
@@ -278,8 +274,6 @@ function onNotify(e) {
 /* ---------------- 渲染 ---------------- */
 
 function renderReadout() {
-  $('curAng').textContent  = curAngle === null ? '--' : curAngle;
-  $('curDist').textContent = curDist  === null ? '--' : curDist;
   drawRadar();
 }
 
