@@ -2,78 +2,75 @@
 <html lang="zh-CN">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
-<title>雷达蓝牙控制</title>
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#0b0f14">
+<title>雷达蓝牙控制台</title>
 <style>
   :root{
-    --bg:#0f1115; --card:#191d24; --line:#2a303a;
-    --txt:#e7ecf3; --sub:#8b95a5; --acc:#3b82f6; --ok:#22c55e; --warn:#f59e0b; --danger:#ef4444;
+    --bg:#0b0f14; --card:#151b23; --line:#232c38; --txt:#e8eef7; --sub:#8b9bb0;
+    --blue:#4c7dff; --green:#35d07f; --amber:#ffb020; --red:#ff5a5a;
   }
   *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
-  body{
-    margin:0;padding:14px;background:var(--bg);color:var(--txt);
-    font:15px/1.5 -apple-system,"PingFang SC","Microsoft YaHei",sans-serif;
-    padding-bottom:32px;
-  }
-  h1{font-size:17px;margin:0 0 10px;font-weight:600}
-  .card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:12px;margin-bottom:12px}
-  .row{display:flex;gap:8px;align-items:center}
-  .row + .row{margin-top:8px}
-  button{
-    flex:1;padding:13px 10px;border-radius:11px;border:1px solid var(--line);
-    background:#232a34;color:var(--txt);font-size:15px;font-weight:600;
-    transition:.15s;user-select:none;
-  }
-  button:active{transform:scale(.97);background:#2d3541}
-  button.primary{background:var(--acc);border-color:var(--acc);color:#fff}
-  button.ok{background:var(--ok);border-color:var(--ok);color:#04150a}
-  button:disabled{opacity:.4}
-  input{
-    flex:1;min-width:0;padding:11px 12px;border-radius:11px;border:1px solid var(--line);
-    background:#11151b;color:var(--txt);font-size:15px;
-  }
-  .status{display:flex;align-items:center;gap:8px;font-size:13px;color:var(--sub)}
-  .dot{width:9px;height:9px;border-radius:50%;background:#555}
-  .dot.on{background:var(--ok);box-shadow:0 0 8px var(--ok)}
-  .keys{display:grid;grid-template-columns:repeat(4,1fr);gap:8px}
-  .keys button{padding:22px 6px;font-size:24px;font-weight:700;letter-spacing:1px}
-  .hint{font-size:12px;color:var(--sub);margin-top:10px;line-height:1.7}
-  .lbl{font-size:12px;color:var(--sub);margin:0 0 6px}
+  body{margin:0;background:var(--bg);color:var(--txt);
+       font:15px/1.5 -apple-system,"PingFang SC","Microsoft YaHei",sans-serif;
+       padding:14px 12px 28px;max-width:760px;margin:0 auto}
+  h1{font-size:18px;margin:4px 0 14px;letter-spacing:.5px}
+  .card{background:var(--card);border:1px solid var(--line);border-radius:14px;
+        padding:14px;margin-bottom:12px}
+  .lbl{font-size:12px;color:var(--sub);letter-spacing:.6px;margin:0 0 8px}
+  .row{display:flex;gap:10px;align-items:center}
+  button{font:inherit;color:var(--txt);background:#1d2733;border:1px solid var(--line);
+         border-radius:11px;padding:12px;cursor:pointer;transition:.15s}
+  button:active{transform:scale(.98)}
+  button:disabled{opacity:.45}
+  .primary{background:var(--blue);border-color:var(--blue);color:#fff;font-weight:600}
+  .primary.off{background:#1d2733;border-color:var(--line);color:var(--sub)}
+  .chip{display:inline-flex;align-items:center;gap:6px;font-size:12.5px;
+        color:var(--sub);background:#101720;border:1px solid var(--line);
+        border-radius:999px;padding:5px 11px}
+  .dot{width:8px;height:8px;border-radius:50%;background:#48566a}
+  .dot.on{background:var(--green);box-shadow:0 0 8px var(--green)}
 
-  /* 雷达预览 */
-  #radar{width:100%;height:190px;display:block}
-  .readout{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:4px}
-  .kpi{background:#11151b;border:1px solid var(--line);border-radius:11px;padding:10px 12px}
-  .kpi .k{font-size:11.5px;color:var(--sub);letter-spacing:.5px}
-  .kpi .v{font-size:26px;font-weight:700;line-height:1.2}
-  .kpi .u{font-size:12px;color:var(--sub);font-weight:400;margin-left:2px}
+  .state{display:flex;align-items:center;gap:10px;margin-bottom:6px}
+  .state .name{font-size:20px;font-weight:700}
+  .hint{color:var(--sub);font-size:13px;margin:6px 0 0}
+  .params{display:flex;gap:18px;margin-top:12px;padding-top:12px;
+          border-top:1px dashed var(--line);font-size:13.5px;color:var(--sub)}
+  .params b{color:var(--txt);font-size:16px;margin-left:4px}
+  .params .note{font-size:11.5px;color:#5f6f84;margin-top:6px}
 
-  /* 目标列表 */
+  .keys{display:grid;grid-template-columns:repeat(4,1fr);gap:9px}
+  .key{padding:14px 6px;display:flex;flex-direction:column;align-items:center;gap:5px}
+  .key b{font-size:20px;line-height:1}
+  .key span{font-size:11.5px;color:var(--sub);text-align:center;line-height:1.25;min-height:28px}
+  .key.act{border-color:#2f4a7a;background:#182234}
+  .key.act span{color:#9fc0ff}
+
+  canvas{width:100%;height:200px;display:block}
+
   .tlist{display:flex;flex-direction:column;gap:7px}
-  .trow{
-    display:grid;grid-template-columns:26px 62px 1fr 54px;gap:8px;align-items:center;
-    background:#11151b;border:1px solid var(--line);border-radius:10px;padding:9px 10px;
-    font-variant-numeric:tabular-nums;
-  }
-  .trow .idx{color:var(--sub);font-size:12px}
-  .trow .ang{font-weight:700;font-size:15px;color:#93c5fd}
-  .trow .dist{font-weight:700;font-size:15px;color:#86efac;text-align:right}
-  .bar{height:8px;background:#1f2630;border-radius:5px;overflow:hidden}
-  .bar > i{display:block;height:100%;background:linear-gradient(90deg,#3b82f6,#22c55e);border-radius:5px}
+  .t{display:grid;grid-template-columns:34px 54px 1fr 62px;gap:9px;align-items:center;
+     background:#101720;border:1px solid var(--line);border-radius:10px;padding:9px 11px;font-size:13.5px}
+  .t .idx{color:var(--sub)}
+  .t .ang{color:#9fc0ff;font-weight:600}
+  .bar{height:7px;border-radius:6px;background:#1b2431;overflow:hidden}
+  .bar i{display:block;height:100%;border-radius:6px;
+         background:linear-gradient(90deg,#4c7dff,#35d07f)}
+  .t .dis{text-align:right;color:var(--green);font-weight:600}
   .empty{color:var(--sub);font-size:13px;text-align:center;padding:14px 0}
 
-  #log{
-    height:150px;overflow:auto;background:#0b0e12;border:1px solid var(--line);
-    border-radius:11px;padding:10px;font:12px/1.55 ui-monospace,Consolas,monospace;
-    white-space:pre-wrap;word-break:break-all;color:#9fb3c8;
-  }
-  #log .tx{color:#7dd3fc}
-  #log .rx{color:#86efac}
-  #log .sys{color:#94a3b8}
-  #log .err{color:#fca5a5}
-  details{font-size:13px;color:var(--sub)}
-  summary{cursor:pointer;padding:4px 0}
-  code{background:#0b0e12;padding:1px 5px;border-radius:5px;color:#cbd5e1}
+  input{font:inherit;color:var(--txt);background:#101720;border:1px solid var(--line);
+        border-radius:10px;padding:10px;width:100%}
+  .grid2{display:grid;grid-template-columns:1fr 1fr;gap:9px}
+  .send{width:100%;margin-top:9px}
+  details summary{cursor:pointer;color:var(--sub);font-size:13px;padding:4px 0}
+  #log{max-height:240px;overflow:auto;background:#0a0e13;border:1px solid var(--line);
+       border-radius:10px;padding:9px;font:12px/1.6 ui-monospace,Consolas,monospace;
+       white-space:pre-wrap;word-break:break-all;margin-top:8px}
+  .rx{color:#9fc0ff}.tx{color:#7ee2a8}.err{color:var(--red)}.sys{color:#6d7b8f}
+  .tip{color:var(--sub);font-size:12.5px;line-height:1.7;margin:0}
+  code{background:#101720;border:1px solid var(--line);border-radius:5px;
+       padding:1px 5px;font-size:12px}
 </style>
 </head>
 <body>
@@ -81,25 +78,36 @@
 <h1>雷达蓝牙控制台</h1>
 
 <div class="card">
-  <div class="status"><span id="dot" class="dot"></span><span id="state">未连接</span></div>
-  <div class="row" style="margin-top:10px">
-    <button id="btnConn" class="primary">连接蓝牙</button>
-    <button id="btnDisc" disabled>断开</button>
+  <div class="row" style="margin-bottom:10px">
+    <span class="chip"><i class="dot" id="devDot"></i><span id="devName">未连接</span></span>
+    <span class="chip" id="stateChip" style="margin-left:auto">状态：—</span>
+  </div>
+  <div class="row">
+    <button class="primary" id="btnConn" style="flex:1">连接蓝牙</button>
+    <button id="btnDisc" style="flex:1">断开</button>
   </div>
 </div>
 
 <div class="card">
-  <p class="lbl">按键</p>
-  <div class="keys">
-    <button data-cmd="1">1</button>
-    <button data-cmd="2">2</button>
-    <button data-cmd="3">3</button>
-    <button data-cmd="4">4</button>
+  <div class="state"><span class="name" id="stName">未连接</span></div>
+  <p class="hint" id="stHint">先点“连接蓝牙”，再选择 BT05 设备。</p>
+  <div class="params">
+    <div>
+      <span>报警距离<b id="pDist">15</b>cm</span>
+      <span style="margin-left:18px">扫描范围<b id="pSpan">150</b>°</span>
+      <div class="note">固件不回传参数，这里显示本地记录；DIST 会写入 EEPROM，重启或进设置页按 4 后才生效。</div>
+    </div>
   </div>
-  <p class="hint">
-    1 自动模式　2 半自动 / 设置里 +1<br>
-    3 设置界面 / 设置里 −1　4 确认保存 / 暂停
-  </p>
+</div>
+
+<div class="card">
+  <p class="lbl">按键（含义随当前状态变化）</p>
+  <div class="keys" id="keys">
+    <button class="key" data-k="1"><b>1</b><span>—</span></button>
+    <button class="key" data-k="2"><b>2</b><span>—</span></button>
+    <button class="key" data-k="3"><b>3</b><span>—</span></button>
+    <button class="key" data-k="4"><b>4</b><span>—</span></button>
+  </div>
 </div>
 
 <div class="card">
@@ -111,412 +119,400 @@
   <div class="row" style="margin-bottom:8px">
     <p class="lbl" style="margin:0">目标列表</p>
     <button id="btnDemo" style="flex:0 0 auto;padding:6px 12px;font-size:12px">自测</button>
-    <button id="btnClearList" style="flex:0 0 auto;padding:6px 12px;font-size:12px">清空</button>
-    <span id="cnt" class="lbl" style="margin:0;text-align:right">0 个</span>
+    <button id="btnClear" style="flex:0 0 auto;padding:6px 12px;font-size:12px">清空</button>
+    <span id="cnt" class="lbl" style="margin:0 0 0 auto">0 个</span>
   </div>
-  <div id="tlist" class="tlist"><div class="empty">等待设备返回角度与距离…</div></div>
+  <div class="tlist" id="tlist"><div class="empty">暂无目标</div></div>
 </div>
 
 <div class="card">
-  <p class="lbl">参数</p>
-  <div class="row">
-    <input id="dist" type="number" inputmode="numeric" placeholder="报警距离 2~100" value="15">
-    <button id="btnDist">DIST=</button>
+  <p class="lbl">参数下发</p>
+  <div class="grid2">
+    <div>
+      <p class="lbl" style="margin-bottom:6px">报警距离 cm（2–100）</p>
+      <input id="inDist" type="number" min="2" max="100" step="1" value="15">
+    </div>
+    <div>
+      <p class="lbl" style="margin-bottom:6px">扫描范围 °（60–150）</p>
+      <input id="inRang" type="number" min="60" max="150" step="10" value="150">
+    </div>
   </div>
-  <div class="row">
-    <input id="rang" type="number" inputmode="numeric" placeholder="扫描跨度 60~150" value="150" step="10">
-    <button id="btnRang">Rang=</button>
-  </div>
+  <button class="send" id="btnSend">发送参数</button>
 </div>
 
 <div class="card">
   <p class="lbl">自定义命令</p>
   <div class="row">
-    <input id="custom" placeholder="例如 1 / DIST=25 / Rang=120">
-    <button id="btnSend" class="ok">发送</button>
+    <input id="inCmd" placeholder="例如 DIST=30 或 Rang=90">
+    <button id="btnCmd" style="flex:0 0 auto;padding:10px 16px">发送</button>
   </div>
 </div>
 
 <div class="card">
-  <details open>
+  <details id="logBox">
     <summary>原始日志</summary>
-    <div id="log" style="margin-top:8px"></div>
-    <div class="row" style="margin-top:8px">
-      <button id="btnClear">清空日志</button>
-    </div>
+    <div id="log"></div>
   </details>
 </div>
 
 <div class="card">
-  <details>
-    <summary>命令说明</summary>
-    <p>
-      <code>1</code> 自动模式　<code>2</code> 半自动 / 设置里 +1<br>
-      <code>3</code> 设置界面 / 设置里 −1　<code>4</code> 确认保存 / 暂停<br>
-      <code>DIST=30</code> 报警距离，2~100<br>
-      <code>Rang=150</code> 扫描跨度，60~150，10 的倍数
-    </p>
-    <p>设备返回格式：<code>3.distance=45</code>、<code>3.angle=70</code>，会自动整理成上方列表。</p>
-  </details>
+  <p class="lbl">固件协议</p>
+  <p class="tip">
+    状态：<code>TYPE_Menu</code> <code>TYPE_A</code> <code>TYPE_SA</code> <code>TYPE_SET</code><br>
+    目标：<code>1:95,63</code>（编号,角度,距离）<br>
+    应答：<code>OK:DIST=30</code><br>
+    下发：<code>1</code>~<code>4</code>、<code>DIST=30</code>、<code>Rang=90</code>
+  </p>
 </div>
 
 <script>
-const SERVICE_UUID = '0000ffe0-0000-1000-8000-00805f9b34fb';
-const CHAR_UUID    = '0000ffe1-0000-1000-8000-00805f9b34fb';
-
-const DIST_MIN = 2,  DIST_MAX = 100;
-const RANG_MIN = 60, RANG_MAX = 150, RANG_STEP = 10;
-
-let device = null;
-let characteristic = null;
-const enc = new TextEncoder();
-const dec = new TextDecoder();
-
-const targets = new Map();      /* index -> {angle, dist} */
-let lastRxTime = 0;             /* 上一帧数据到达时间，用来判断“新一轮扫描” */
-const SWEEP_GAP = 500;          /* 超过 500ms 没数据，就认为上一轮结束 */
-let curAngle = null, curDist = null;
-let rxBuffer = '';
-let flushTimer = null;
+'use strict';
 
 const $ = id => document.getElementById(id);
+const UART_SVC = '0000ffe0-0000-1000-8000-00805f9b34fb';
+const UART_CHR = '0000ffe1-0000-1000-8000-00805f9b34fb';
 
+/* 状态 → 屏幕文字与按键含义（固件只发四个状态，暂停由本地推断） */
+const STATES = {
+  'MENU':     { name:'菜单',        hint:'选择 1 进入自动扫描，2 半自动，3 设置',
+                keys:['自动模式','半自动','设置','—'] },
+  'A':        { name:'自动扫描',    hint:'扫描中：1 设置，3 返回菜单，4 暂停',
+                keys:['设置','—','返回菜单','暂停'] },
+  'A:PAUSE':  { name:'自动（暂停）', hint:'已暂停：4 继续，1 设置，3 返回菜单',
+                keys:['设置','—','返回菜单','继续'] },
+  'SA':       { name:'半自动',      hint:'半自动：2 角度 +，3 角度 −，1 设置，4 返回',
+                keys:['设置','角度 +','角度 −','返回菜单'] },
+  'SET':      { name:'设置',        hint:'设置报警距离：2 加 1，3 减 1，4 保存，1 返回',
+                keys:['返回','+1','−1','保存'] }
+};
+
+let device = null, characteristic = null;
+let state = null;             /* 固件状态：MENU / A / SA / SET */
+let paused = false;           /* 本地暂停标记（固件不上报暂停） */
+let targetMap = new Map();
+let lastRx = 0;
+const SWEEP_GAP = 500;        /* 两条目标之间超过 500ms 视为新一轮 */
+const SILENT_MS = 6000;       /* 自动模式下多久没数据就提示可能暂停 */
+
+/* ---------------- 日志 ---------------- */
 function log(msg, cls) {
-  const el = document.createElement('div');
-  el.className = cls || 'sys';
-  const t = new Date().toLocaleTimeString('zh-CN', {hour12:false});
-  el.textContent = `[${t}] ${msg}`;
-  $('log').appendChild(el);
-  $('log').scrollTop = $('log').scrollHeight;
+  const box = $('log');
+  const t = new Date().toLocaleTimeString('zh-CN', { hour12:false });
+  const line = document.createElement('div');
+  line.className = cls || 'sys';
+  line.textContent = '[' + t + '] ' + msg;
+  box.appendChild(line);
+  while (box.childNodes.length > 300) box.removeChild(box.firstChild);
+  box.scrollTop = box.scrollHeight;
 }
 
-function setState(text, connected) {
-  $('state').textContent = text;
-  $('dot').className = 'dot' + (connected ? ' on' : '');
-  $('btnConn').disabled = connected;
-  $('btnDisc').disabled = !connected;
-}
-
-if (!navigator.bluetooth) {
-  setState('当前浏览器不支持 Web Bluetooth', false);
-  log('此浏览器不支持 Web Bluetooth，请用 Android 版 Chrome 或 Edge。', 'err');
-}
-
-/* ---------------- 数据解析 ---------------- */
-
-function handleLine(raw) {
-  /* 新一轮扫描：距上次数据超过 500ms，先把上一轮目标清空 */
-  const now = Date.now();
-  let cleared = false;
-  if (targets.size && now - lastRxTime > SWEEP_GAP) {
-    targets.clear();
-    cleared = true;
-  }
-  lastRxTime = now;
-
-  /* 只保留可打印 ASCII，丢掉乱码、控制字符 */
-  const s = raw.replace(/[^\x20-\x7E]/g, ' ');
-  let found = false;
-  let m;
-
-  /* 紧凑格式：1:90,59，允许一行里出现多条（蓝牙可能把换行吃掉） */
-  const re1 = /(\d{1,2})\s*:\s*(\d{1,3})\s*,\s*(\d{1,3})/g;
-  while ((m = re1.exec(s)) !== null) {
-    targets.set(+m[1], { angle: +m[2], dist: +m[3] });
-    found = true;
-  }
-
-  /* 旧格式：3.distance=45 / 3.angle=70（允许空格） */
-  const re2 = /(\d{1,2})\.\s*(distance|angle)\s*=\s*(\d{1,3})/gi;
-  while ((m = re2.exec(s)) !== null) {
-    const idx = +m[1];
-    const t = targets.get(idx) || {};
-    t[m[2].toLowerCase()] = +m[3];
-    targets.set(idx, t);
-    found = true;
-  }
-
-  /* 单个 distance=45 / angle=70 */
-  const re3 = /(?:^|\s)(distance|angle)\s*=\s*(\d{1,3})/gi;
-  while ((m = re3.exec(s)) !== null) {
-    if (m[1].toLowerCase() === 'distance') curDist = +m[2]; else curAngle = +m[2];
-    renderReadout();
-  }
-
-  if (found || cleared) renderTargets();
-}
-
-function onNotify(e) {
-  rxBuffer += dec.decode(e.target.value, {stream: true});
-
-  /* 只把“完整的行”打印出来，半截的先攒着，避免日志被拆得七零八落 */
-  let idx;
-  while ((idx = rxBuffer.indexOf('\n')) >= 0) {
-    let line = rxBuffer.slice(0, idx);
-    rxBuffer = rxBuffer.slice(idx + 1);
-    line = line.replace(/\r/g, '').replace(/\uFFFD/g, '').trim();
-    if (!line) continue;
-    log('\u2190 ' + line, 'rx');
-    handleLine(line);
-  }
-
-  /* 300ms 没有新数据，就把剩下半截当一行处理 */
-  clearTimeout(flushTimer);
-  flushTimer = setTimeout(() => {
-    const rest = rxBuffer.replace(/\uFFFD/g, '').trim();
-    rxBuffer = '';
-    if (rest) { log('\u2190 ' + rest + '（片段）', 'rx'); handleLine(rest); }
-  }, 300);
-
-  if (rxBuffer.length > 256) rxBuffer = '';
-}
-
-/* ---------------- 渲染 ---------------- */
-
-function renderReadout() {
-  drawRadar();
-}
-
-function renderTargets() {
-  const rows = [...targets.entries()]
-    .filter(([, t]) => typeof t.angle === 'number' && typeof t.dist === 'number')
-    .sort((a, b) => a[1].angle - b[1].angle);
-
-  $('cnt').textContent = rows.length + ' 个';
-  const box = $('tlist');
-
-  if (!rows.length) {
-    box.innerHTML = '<div class="empty">等待设备返回角度与距离…</div>';
-    drawRadar();
+/* ---------------- 连接 ---------------- */
+async function connect() {
+  if (!navigator.bluetooth) {
+    log('此浏览器不支持 Web Bluetooth（安卓 Chrome/Edge + https）', 'err');
     return;
   }
-
-  box.innerHTML = rows.map(([idx, t]) => {
-    const pct = Math.max(2, Math.min(100, t.dist));
-    return `<div class="trow">
-      <span class="idx">#${idx}</span>
-      <span class="ang">${t.angle}°</span>
-      <span class="bar"><i style="width:${pct}%"></i></span>
-      <span class="dist">${t.dist}<span style="font-size:11px;color:#8b95a5">cm</span></span>
-    </div>`;
-  }).join('');
-
-  drawRadar();
-}
-
-/* ---------------- 雷达图 ---------------- */
-
-const cv = $('radar');
-const ctx = cv.getContext('2d');
-
-function fitCanvas() {
-  const dpr = window.devicePixelRatio || 1;
-  const w = cv.clientWidth, h = cv.clientHeight;
-  cv.width  = Math.round(w * dpr);
-  cv.height = Math.round(h * dpr);
-  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-  return {w, h};
-}
-
-function drawRadar() {
-  const {w, h} = fitCanvas();
-  ctx.clearRect(0, 0, w, h);
-
-  const cx = w / 2;
-  const cy = h - 12;
-  const R  = Math.min(w * 0.46, h - 26);
-
-  ctx.lineWidth = 1;
-
-  /* 三条刻度弧：30 / 60 / 100 cm */
-  [0.3, 0.6, 1].forEach((k, i) => {
-    ctx.beginPath();
-    ctx.strokeStyle = i === 2 ? '#3b4a5e' : '#252d38';
-    ctx.arc(cx, cy, R * k, Math.PI, Math.PI * 2);
-    ctx.stroke();
-  });
-
-  /* 两条边线 + 中心竖线 */
-  ctx.strokeStyle = '#252d38';
-  ctx.beginPath();
-  ctx.moveTo(cx - R, cy); ctx.lineTo(cx + R, cy);
-  ctx.moveTo(cx, cy);     ctx.lineTo(cx, cy - R);
-  ctx.stroke();
-
-  /* 角度刻度 0 / 90 / 180 */
-  ctx.fillStyle = '#5b6674';
-  ctx.font = '11px -apple-system,sans-serif';
-  ctx.textAlign = 'right'; ctx.fillText('180°', cx - R - 2, cy + 4);
-  ctx.textAlign = 'left';  ctx.fillText('0°',   cx + R + 2, cy + 4);
-  ctx.textAlign = 'center'; ctx.fillText('90°', cx, cy - R - 6);
-
-  /* 距离刻度 */
-  ctx.fillStyle = '#41505f';
-  ctx.textAlign = 'left';
-  ctx.fillText('100cm', cx + 4, cy - R + 12);
-  ctx.fillText('60cm',  cx + 4, cy - R * 0.6 + 12);
-  ctx.fillText('30cm',  cx + 4, cy - R * 0.3 + 12);
-
-  /* 目标点 */
-  const rows = [...targets.values()]
-    .filter(t => typeof t.angle === 'number' && typeof t.dist === 'number' && t.dist > 0);
-
-  rows.forEach(t => {
-    const a  = t.angle * Math.PI / 180;
-    const rr = Math.min(t.dist, 100) / 100 * R;
-    const x  = cx + rr * Math.cos(a);
-    const y  = cy - rr * Math.sin(a);
-
-    ctx.beginPath();
-    ctx.fillStyle = 'rgba(34,197,94,.18)';
-    ctx.arc(x, y, 9, 0, Math.PI * 2);
-    ctx.fill();
-
-    ctx.beginPath();
-    ctx.fillStyle = '#22c55e';
-    ctx.arc(x, y, 4, 0, Math.PI * 2);
-    ctx.fill();
-  });
-
-  if (!rows.length) {
-    ctx.fillStyle = '#3f4a57';
-    ctx.textAlign = 'center';
-    ctx.font = '12px -apple-system,sans-serif';
-    ctx.fillText('等待扫描数据…', cx, cy - R * 0.55);
-  }
-}
-
-/* ---------------- 蓝牙连接 ---------------- */
-
-async function connect() {
   try {
-    log('正在搜索设备…');
     device = await navigator.bluetooth.requestDevice({
-      filters: [{ services: [SERVICE_UUID] }],
-      optionalServices: [SERVICE_UUID]
-    }).catch(async () => {
-      return navigator.bluetooth.requestDevice({
-        acceptAllDevices: true,
-        optionalServices: [SERVICE_UUID]
-      });
+      acceptAllDevices: true,
+      optionalServices: [UART_SVC]
     });
-
-    log('已选择：' + (device.name || device.id));
-    device.addEventListener('gattserverdisconnected', onDisconnected);
+    $('devName').textContent = device.name || '未命名设备';
+    device.addEventListener('gattserverdisconnected', onDisconnect);
 
     const server = await device.gatt.connect();
-    log('GATT 已连接，查找服务…');
+    const service = await server.getPrimaryService(UART_SVC);
+    characteristic = await service.getCharacteristic(UART_CHR);
+    await characteristic.startNotifications();
+    characteristic.addEventListener('characteristicvaluechanged', onNotify);
 
-    const service = await server.getPrimaryService(SERVICE_UUID);
-    log('服务 FFE0 就绪，查找特征…');
-
-    let chars = [];
-    try { chars = await service.getCharacteristics(); } catch (e) {}
-
-    characteristic = chars.find(c => c.uuid === CHAR_UUID && c.properties.write)
-                  || chars.find(c => c.properties.write)
-                  || chars.find(c => c.properties.writeWithoutResponse)
-                  || await service.getCharacteristic(CHAR_UUID);
-
-    if (!characteristic) throw new Error('没有可写特征值');
-    log('写入特征：' + characteristic.uuid);
-
-    if (characteristic.properties.notify || characteristic.properties.indicate) {
-      await characteristic.startNotifications();
-      characteristic.addEventListener('characteristicvaluechanged', onNotify);
-      log('已开启通知，可接收设备返回', 'rx');
-    }
-
-    setState('已连接：' + (device.name || 'BT05'), true);
-  } catch (err) {
-    log('连接失败：' + err.message, 'err');
-    setState('连接失败', false);
+    $('devDot').className = 'dot on';
+    $('btnConn').textContent = '已连接';
+    $('btnConn').classList.add('off');
+    log('通知已订阅，等待数据', 'tx');
+  } catch (e) {
+    log('连接失败：' + e.message, 'err');
   }
 }
 
-function onDisconnected() {
+function disconnect() {
+  try { if (device && device.gatt.connected) device.gatt.disconnect(); } catch (e) {}
+}
+
+function onDisconnect() {
   characteristic = null;
-  setState('已断开', false);
+  $('devDot').className = 'dot';
+  $('devName').textContent = '未连接';
+  $('btnConn').textContent = '连接蓝牙';
+  $('btnConn').classList.remove('off');
+  state = null; paused = false;
+  targetMap.clear();
+  renderState();
+  renderTargets();
   log('设备已断开', 'err');
 }
 
-async function disconnect() {
-  if (device && device.gatt.connected) device.gatt.disconnect();
-  characteristic = null;
-  setState('未连接', false);
-}
-
+/* ---------------- 发送 ---------------- */
 async function send(text) {
   if (!characteristic) { log('未连接，无法发送', 'err'); return; }
-  const data = enc.encode(text + '\r\n');
-  try {
-    for (let i = 0; i < data.length; i += 20) {
-      const chunk = data.slice(i, i + 20);
-      if (characteristic.properties.writeWithoutResponse) {
-        await characteristic.writeValueWithoutResponse(chunk);
-      } else {
-        await characteristic.writeValue(chunk);
-      }
-    }
-    log('→ ' + text, 'tx');
-  } catch (err) {
-    log('发送失败：' + err.message, 'err');
+  const data = new TextEncoder().encode(text + '\r\n');
+  for (let i = 0; i < data.length; i += 20) {
+    await characteristic.writeValue(data.slice(i, i + 20));
   }
+  log('→ ' + text, 'tx');
 }
 
-/* ---------------- 交互绑定 ---------------- */
+/* ---------------- 接收 ---------------- */
+const decoder = new TextDecoder('utf-8');
+let buf = '', flushTimer = null;
 
+function onNotify(ev) {
+  buf += decoder.decode(ev.target.value, { stream: true });
+
+  let idx;
+  while ((idx = buf.indexOf('\n')) >= 0) {
+    let line = buf.slice(0, idx);
+    buf = buf.slice(idx + 1);
+    line = line.replace(/\r/g, '').replace(/\uFFFD/g, '').trim();
+    if (line) handleLine(line);
+  }
+
+  clearTimeout(flushTimer);
+  flushTimer = setTimeout(() => {
+    const rest = buf.replace(/\uFFFD/g, '').trim();
+    buf = '';
+    if (rest) handleLine(rest);
+  }, 300);
+}
+
+function handleLine(line) {
+  const now = Date.now();
+
+  /* 状态行：TYPE_Menu / TYPE_A / TYPE_SA / TYPE_SET（新固件也可能是 S:*） */
+  let m = line.match(/^TYPE[_:]([A-Za-z]+)$/i);
+  if (m) {
+    const k = m[1].toUpperCase();
+    const map = { MENU:'MENU', A:'A', SA:'SA', SET:'SET' };
+    if (map[k]) { state = map[k]; paused = false; lastRx = Date.now(); renderState(); log('状态：' + k, 'rx'); return; }
+  }
+  m = line.match(/^S:(.+)$/i);
+  if (m) {
+    const v = m[1].trim().toUpperCase();
+    if (v === 'A:PAUSE') { state = 'A'; paused = true; }
+    else if (STATES[v]) { state = v; paused = false; }
+    else { state = v; paused = false; }
+    renderState();
+    return;
+  }
+
+  /* 旧固件的返回标记，忽略 */
+  if (/^RETURN_/i.test(line)) return;
+
+  /* 参数（新固件才有，当前固件不会发） */
+  m = line.match(/^P:\s*(\d+)\s*,\s*(\d+)/i);
+  if (m) {
+    $('pDist').textContent = m[1];
+    $('pSpan').textContent = m[2];
+    $('inDist').value = m[1];
+    $('inRang').value = m[2];
+    return;
+  }
+
+  /* 目标：1:95,63 */
+  m = line.match(/^(\d{1,2})\s*:\s*(\d{1,3})\s*,\s*(\d{1,3})$/);
+  if (m) {
+    if (targetMap.size && now - lastRx > SWEEP_GAP) targetMap.clear();
+    lastRx = now;
+    targetMap.set(+m[1], { angle: +m[2], dist: +m[3] });
+    renderTargets();
+    return;
+  }
+
+  /* 兼容旧格式：3.distance=45 / 3.angle=70 */
+  m = line.match(/^(\d{1,2})\.\s*(distance|angle)\s*=\s*(-?\d+)$/i);
+  if (m) {
+    const t = targetMap.get(+m[1]) || {};
+    t[m[2].toLowerCase()] = +m[3];
+    targetMap.set(+m[1], t);
+    renderTargets();
+    return;
+  }
+
+  if (/^OK/i.test(line))  { log('← ' + line, 'tx');  return; }
+  if (/^ERR/i.test(line)) { log('← ' + line, 'err'); return; }
+
+  log('← ' + line, 'rx');
+}
+
+/* ---------------- 状态渲染 ---------------- */
+function renderState() {
+  const disp = (state === 'A' && paused) ? 'A:PAUSE' : state;
+  const info = disp && STATES[disp] ? STATES[disp] : null;
+
+  $('stName').textContent = info ? info.name : (state || '未连接');
+  $('stHint').textContent = info ? info.hint : '先点“连接蓝牙”，再选择 BT05 设备。';
+  $('stateChip').textContent = '状态：' + (info ? info.name : '—');
+
+  const labels = info ? info.keys : ['—', '—', '—', '—'];
+  document.querySelectorAll('.key').forEach((btn, i) => {
+    const k = labels[i];
+    btn.querySelector('span').textContent = k;
+    btn.disabled = (k === '—') || (state === null);
+    btn.classList.toggle('act', k !== '—' && state !== null);
+  });
+
+  if (state === null) { targetMap.clear(); renderTargets(); }
+}
+
+/* ---------------- 目标列表 ---------------- */
+function renderTargets() {
+  const rows = [...targetMap.entries()]
+    .filter(([, t]) => t.angle !== undefined && t.dist !== undefined)
+    .sort((a, b) => a[1].angle - b[1].angle);
+
+  $('cnt').textContent = rows.length + ' 个';
+
+  if (!rows.length) {
+    $('tlist').innerHTML = '<div class="empty">暂无目标</div>';
+    drawRadar([]);
+    return;
+  }
+
+  $('tlist').innerHTML = rows.map(([idx, t]) => {
+    const pct = Math.max(4, Math.min(100, t.dist));
+    return '<div class="t">' +
+      '<span class="idx">#' + idx + '</span>' +
+      '<span class="ang">' + t.angle + '°</span>' +
+      '<span class="bar"><i style="width:' + pct + '%"></i></span>' +
+      '<span class="dis">' + t.dist + 'cm</span>' +
+    '</div>';
+  }).join('');
+
+  drawRadar(rows);
+}
+
+/* ---------------- 雷达图 ---------------- */
+const cv = $('radar');
+const ctx = cv.getContext('2d');
+
+function drawRadar(rows) {
+  const dpr = window.devicePixelRatio || 1;
+  const w = cv.clientWidth, h = cv.clientHeight;
+  if (!w || !h) return;
+  if (cv.width !== w * dpr || cv.height !== h * dpr) {
+    cv.width = w * dpr; cv.height = h * dpr;
+  }
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  ctx.clearRect(0, 0, w, h);
+
+  const cx = w / 2, cy = h - 16;
+  const R = Math.min(w / 2 - 22, h - 30);
+
+  ctx.strokeStyle = '#22303f';
+  ctx.fillStyle = '#8b9bb0';
+  ctx.lineWidth = 1;
+  ctx.font = '11px sans-serif';
+  ctx.textAlign = 'center';
+
+  [30, 60, 100].forEach(cm => {
+    const r = R * cm / 100;
+    ctx.beginPath();
+    ctx.arc(cx, cy, r, Math.PI, 0);
+    ctx.stroke();
+    ctx.fillText(cm + 'cm', cx, cy - r - 4);
+  });
+
+  ctx.beginPath();
+  ctx.moveTo(cx - R, cy); ctx.lineTo(cx, cy); ctx.lineTo(cx + R, cy);
+  ctx.stroke();
+
+  ctx.fillText('180°', cx - R, cy + 14);
+  ctx.fillText('0°', cx + R, cy + 14);
+  ctx.fillText('90°', cx, cy - R - 20);
+
+  rows.forEach(([idx, t]) => {
+    const a = (180 - t.angle) * Math.PI / 180;
+    const r = R * Math.min(t.dist, 100) / 100;
+    const x = cx + r * Math.cos(a);
+    const y = cy - r * Math.sin(a);
+
+    ctx.beginPath();
+    ctx.arc(x, y, 5.5, 0, Math.PI * 2);
+    ctx.fillStyle = 'rgba(53,208,127,.25)';
+    ctx.fill();
+    ctx.beginPath();
+    ctx.arc(x, y, 3, 0, Math.PI * 2);
+    ctx.fillStyle = '#35d07f';
+    ctx.fill();
+    ctx.fillStyle = '#cfe9dd';
+    ctx.font = '10px sans-serif';
+    ctx.fillText('#' + idx, x, y - 9);
+  });
+}
+
+/* ---------------- 交互 ---------------- */
 $('btnConn').onclick = connect;
 $('btnDisc').onclick = disconnect;
-$('btnClear').onclick = () => { $('log').innerHTML = ''; };
-$('btnClearList').onclick = () => {
-  targets.clear();
-  renderTargets();
-};
 
-$('btnDemo').onclick = () => {
-  const demo = ['1:90,59', '2:45,73', '3:150,88'];
-  demo.forEach(l => { log('\u2190 ' + l + '（自测）', 'rx'); handleLine(l); });
-};
+document.querySelectorAll('.key').forEach(btn => {
+  btn.onclick = () => {
+    if (btn.disabled) return;
+    const k = btn.dataset.k;
+    send(k);
 
-window.onerror = (msg, src, line, col) => {
-  log('JS 错误：' + msg + ' @ ' + line + ':' + col, 'err');
-};
-
-document.querySelectorAll('[data-cmd]').forEach(btn => {
-  btn.onclick = () => send(btn.dataset.cmd);
+    /* 固件不上报暂停，这里按当前状态自己记一笔 */
+    if (state === 'A' && k === '4') {
+      paused = !paused;
+      if (paused) { targetMap.clear(); renderTargets(); }
+      renderState();
+    }
+  };
 });
-
-$('btnDist').onclick = () => {
-  const v = parseInt($('dist').value, 10);
-  if (!(v >= DIST_MIN && v <= DIST_MAX)) {
-    log(`报警距离需在 ${DIST_MIN}~${DIST_MAX} 之间`, 'err');
-    return;
-  }
-  send('DIST=' + v);
-};
-
-$('btnRang').onclick = () => {
-  const v = parseInt($('rang').value, 10);
-  if (!(v >= RANG_MIN && v <= RANG_MAX) || v % RANG_STEP !== 0) {
-    log(`扫描跨度需在 ${RANG_MIN}~${RANG_MAX} 之间，且是 ${RANG_STEP} 的倍数`, 'err');
-    return;
-  }
-  send('Rang=' + v);
-};
 
 $('btnSend').onclick = () => {
-  const t = $('custom').value.trim();
-  if (t) send(t);
+  const d = parseInt($('inDist').value, 10);
+  const r = parseInt($('inRang').value, 10);
+  if (!(d >= 2 && d <= 100)) { log('报警距离需在 2–100', 'err'); return; }
+  if (!(r >= 60 && r <= 150 && (150 - r) % 10 === 0)) {
+    log('扫描范围需为 60–150 且为 10 的倍数', 'err'); return;
+  }
+  send('DIST=' + d);
+  setTimeout(() => send('Rang=' + r), 80);
+  $('pDist').textContent = d;
+  $('pSpan').textContent = r;
 };
-$('custom').addEventListener('keydown', e => {
-  if (e.key === 'Enter') $('btnSend').click();
-});
 
-window.addEventListener('resize', () => drawRadar());
-window.addEventListener('load', () => { drawRadar(); });
+$('btnCmd').onclick = () => {
+  const c = $('inCmd').value.trim();
+  if (c) send(c);
+};
 
-log('就绪。点击“连接蓝牙”选择 BT05。');
+$('btnClear').onclick = () => { targetMap.clear(); renderTargets(); };
+
+$('btnDemo').onclick = () => {
+  state = 'A'; paused = false; renderState();
+  [['1','95','63'], ['2','120','45'], ['3','60','78']].forEach(([i, a, d]) => {
+    handleLine(i + ':' + a + ',' + d);
+  });
+  log('已注入 3 条示例目标', 'sys');
+};
+
+window.onerror = (msg, src, line, col) => log('JS 错误：' + msg + ' @' + line + ':' + col, 'err');
+window.addEventListener('resize', () => drawRadar([...targetMap.entries()]));
+
+/* 长时间没有目标数据时给个提示（自动模式） */
+setInterval(() => {
+  if (state !== 'A' || paused) return;
+  if (lastRx && Date.now() - lastRx > SILENT_MS && targetMap.size === 0) {
+    $('stHint').textContent = '已经 6 秒没有数据：可能已暂停（按 4 继续），或本轮确实没扫到目标。';
+  } else if (STATES.A) {
+    $('stHint').textContent = STATES.A.hint;
+  }
+}, 1500);
+
+/* 初始 */
+renderState();
+renderTargets();
 </script>
 </body>
 </html>
