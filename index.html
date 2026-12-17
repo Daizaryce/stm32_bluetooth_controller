@@ -76,7 +76,7 @@
 
 <h1>雷达蓝牙控制台</h1>
 <!-- 版本号：Daiza_018_0001_01_年份_周数_修订次数，每次改动把最后三位 +1 -->
-<div class="ver" id="ver">Daiza_018_0001_01_2026_51_015</div>
+<div class="ver" id="ver">Daiza_018_0001_01_2026_51_016</div>
 
 <div class="card">
   <div class="row" style="margin-bottom:10px">
@@ -229,6 +229,12 @@ async function connect() {
     $('btnConn').textContent = '已连接';
     $('btnConn').classList.add('off');
     log('通知已订阅，等待数据', 'tx');
+
+    /* 连上先按菜单显示，收到 TYPE_* 再按真实状态刷新 */
+    state = 'MENU';
+    paused = false;
+    lastRx = Date.now();
+    renderState();
   } catch (e) {
     log('连接失败：' + e.message, 'err');
   }
@@ -441,7 +447,7 @@ function drawRadar(rows) {
   ctx.fillText('90°', cx, cy - R - 20);
 
   rows.forEach(([idx, t]) => {
-    const a = (180 - t.angle) * Math.PI / 180;   /* 0° 在左、180° 在右 */
+    const a = t.angle * Math.PI / 180;           /* 目标点：角度小 → 靠右 */
     const r = R * Math.min(t.dist, 100) / 100;
     const x = cx + r * Math.cos(a);
     const y = cy - r * Math.sin(a);
