@@ -14,7 +14,9 @@
   body{margin:0;background:var(--bg);color:var(--txt);
        font:15px/1.5 -apple-system,"PingFang SC","Microsoft YaHei",sans-serif;
        padding:14px 12px 28px;max-width:760px;margin:0 auto}
-  h1{font-size:18px;margin:4px 0 14px;letter-spacing:.5px}
+  h1{font-size:18px;margin:4px 0 2px;letter-spacing:.5px}
+  .ver{font:11.5px/1.4 ui-monospace,Consolas,monospace;color:#5f6f84;
+       letter-spacing:.4px;margin:0 0 14px}
   .card{background:var(--card);border:1px solid var(--line);border-radius:14px;
         padding:14px;margin-bottom:12px}
   .lbl{font-size:12px;color:var(--sub);letter-spacing:.6px;margin:0 0 8px}
@@ -73,6 +75,8 @@
 <body>
 
 <h1>雷达蓝牙控制台</h1>
+<!-- 版本号：Daiza_018_0001_01_年份_周数_修订次数，每次改动把最后三位 +1 -->
+<div class="ver" id="ver">Daiza_018_0001_01_2026_51_001</div>
 
 <div class="card">
   <div class="row" style="margin-bottom:10px">
@@ -519,6 +523,7 @@ setInterval(() => {
 }, 1500);
 
 /* 初始 */
+log('版本 ' + $('ver').textContent, 'sys');
 renderState();
 renderTargets();
 </script>
