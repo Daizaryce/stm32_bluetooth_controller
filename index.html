@@ -76,7 +76,7 @@
 
 <h1>雷达蓝牙控制台</h1>
 <!-- 版本号：Daiza_018_0001_01_年份_周数_修订次数，每次改动把最后三位 +1 -->
-<div class="ver" id="ver">Daiza_018_0001_01_2026_51_013</div>
+<div class="ver" id="ver">Daiza_018_0001_01_2026_51_015</div>
 
 <div class="card">
   <div class="row" style="margin-bottom:10px">
@@ -436,12 +436,12 @@ function drawRadar(rows) {
   ctx.moveTo(cx - R, cy); ctx.lineTo(cx, cy); ctx.lineTo(cx + R, cy);
   ctx.stroke();
 
-  ctx.fillText('0°', cx - R, cy + 14);
+  ctx.fillText('0°',   cx - R, cy + 14);
   ctx.fillText('180°', cx + R, cy + 14);
   ctx.fillText('90°', cx, cy - R - 20);
 
   rows.forEach(([idx, t]) => {
-    const a = (180 - t.angle) * Math.PI / 180;
+    const a = (180 - t.angle) * Math.PI / 180;   /* 0° 在左、180° 在右 */
     const r = R * Math.min(t.dist, 100) / 100;
     const x = cx + r * Math.cos(a);
     const y = cy - r * Math.sin(a);
