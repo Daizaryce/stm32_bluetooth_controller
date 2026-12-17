@@ -288,7 +288,18 @@ function handleLine(line) {
   if (m) {
     const k = m[1].toUpperCase();
     const map = { MENU:'MENU', A:'A', SA:'SA', SET:'SET' };
-    if (map[k]) { state = map[k]; paused = false; lastRx = Date.now(); renderState(); log('状态：' + k, 'rx'); return; }
+    if (map[k]) {
+      const prev = state;
+      state = map[k];
+      /* 心跳会重复发同一个状态：只有“状态变了”才清暂停、写日志 */
+      if (prev !== state) {
+        paused = false;
+        log('状态：' + k, 'rx');
+      }
+      lastRx = Date.now();
+      renderState();
+      return;
+    }
   }
   m = line.match(/^S:(.+)$/i);
   if (m) {
@@ -421,8 +432,8 @@ function drawRadar(rows) {
   ctx.moveTo(cx - R, cy); ctx.lineTo(cx, cy); ctx.lineTo(cx + R, cy);
   ctx.stroke();
 
-  ctx.fillText('180°', cx - R, cy + 14);
-  ctx.fillText('0°', cx + R, cy + 14);
+  ctx.fillText('0°', cx - R, cy + 14);
+  ctx.fillText('180°', cx + R, cy + 14);
   ctx.fillText('90°', cx, cy - R - 20);
 
   rows.forEach(([idx, t]) => {
@@ -455,10 +466,9 @@ document.querySelectorAll('.key').forEach(btn => {
     const k = btn.dataset.k;
     send(k);
 
-    /* 固件不上报暂停，这里按当前状态自己记一笔 */
+    /* 固件不上报暂停，这里按当前状态自己记一笔；暂停时保留上一轮画面 */
     if (state === 'A' && k === '4') {
       paused = !paused;
-      if (paused) { targetMap.clear(); renderTargets(); }
       renderState();
     }
   };
